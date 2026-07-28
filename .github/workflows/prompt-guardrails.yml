@@ -1,0 +1,43 @@
+name: Prompt Guardrails
+
+# Enforces that AI prompt-engineering guidance remains in-repo and that PRs
+# attest to Context Isolation / Malicious QA / Architectural Compliance.
+# Cursor rules alone do NOT gate merges — this workflow is the merge gate.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  prompt-guardrails:
+    name: Verify prompt engineering gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
+      - name: Write PR body for attestation check
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > /tmp/pr-body.md
+          echo "PR_BODY_FILE=/tmp/pr-body.md" >> "$GITHUB_ENV"
+
+      - name: Run guardrail verifier
+        run: |
+          chmod +x scripts/verify-prompt-guardrails.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            PR_BODY_FILE=/tmp/pr-body.md GITHUB_EVENT_NAME=pull_request \
+              ./scripts/verify-prompt-guardrails.sh
+          else
+            GITHUB_EVENT_NAME=push ./scripts/verify-prompt-guardrails.sh
+          fi

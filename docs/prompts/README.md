@@ -14,3 +14,7 @@ See also: Context Isolation rule in `.cursor/rules/context-isolation.mdc`.
 1. Attach or `@`-mention the target file(s) only (Context Isolation).
 2. Paste the template; fill bracketed fields.
 3. Reject output that skips listed failure modes or returns placeholders.
+
+## CI / merge enforcement
+
+Cursor rules are **not** merge gates by themselves. See [ci-enforcement.md](./ci-enforcement.md): GitHub Actions `prompt-guardrails` + PR template attestation + branch protection.

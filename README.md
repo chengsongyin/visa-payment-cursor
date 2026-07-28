@@ -24,7 +24,9 @@ Next.js App Router · React 19 · Tailwind CSS 4 · TypeScript
 
 ## Engineering: AI prompt guardrails
 
-Team prompts are standardized under `docs/prompts/` (Malicious QA for tests, Architectural Compliance for feature code). Cursor enforces Context Isolation via `.cursor/rules/`.
+Team prompts live under `docs/prompts/` (Malicious QA + Architectural Compliance). Cursor applies Context Isolation via `.cursor/rules/`.
+
+**Merge gate:** `.github/workflows/prompt-guardrails.yml` verifies templates exist and that the PR checklist is checked. Details: `docs/prompts/ci-enforcement.md`.
 
 ## Azure (Container Apps)
 
