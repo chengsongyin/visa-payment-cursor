@@ -28,6 +28,27 @@ Team prompts live under `docs/prompts/` (Malicious QA + Architectural Compliance
 
 **Merge gate:** `.github/workflows/prompt-guardrails.yml` verifies templates exist and that the PR checklist is checked. Details: `docs/prompts/ci-enforcement.md`.
 
+## Rate limiting (Redis + Lua)
+
+Atomic fixed-window limiter based on the [freeCodeCamp Redis + Lua guide](https://www.freecodecamp.org/news/build-rate-limiting-system-using-redis-and-lua/).
+
+```bash
+cp .env.example .env.local
+npm run redis:up          # Docker Redis on :6379
+npm run dev
+curl -i http://localhost:3000/api/demo   # repeat until HTTP 429
+npm test                  # Malicious QA unit tests (mocked EVAL)
+```
+
+| Env | Default | Meaning |
+|-----|---------|---------|
+| `REDIS_URL` | unset | If empty, limiting is skipped (fail-open) |
+| `RATE_LIMIT` | `5` | Max requests per window |
+| `TIME_WINDOW` | `60` | Window seconds |
+| `RATE_LIMIT_FAIL_OPEN` | `true` | On Redis errors: allow (`true`) or 503 (`false`) |
+
+Lua script: `src/lib/rate-limit/rate_limiter.lua` (embedded in `script.ts` for Next.js).
+
 ## Azure (Container Apps)
 
 **Live app:** https://ca-decision-desk.livelyocean-11f2aca0.eastasia.azurecontainerapps.io
