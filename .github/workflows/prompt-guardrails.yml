@@ -24,6 +24,18 @@ jobs:
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (Malicious QA rate limiter)
+        run: npm test
+
       - name: Write PR body for attestation check
         if: github.event_name == 'pull_request'
         env:
