@@ -1,9 +1,10 @@
 name: Azure ACA (Terraform + Deploy)
 
+# Runs only when Azure OIDC secrets exist. PRs do not require Azure login —
+# merge gating is owned by prompt-guardrails.yml.
+
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -19,8 +20,30 @@ env:
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
 jobs:
+  check-azure-oidc:
+    name: Check Azure OIDC secrets
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$TENANT_ID" ] && [ -n "$SUBSCRIPTION_ID" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Azure OIDC secrets are present."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Azure deploy — run ./scripts/bootstrap-oidc.sh and set AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID."
+          fi
+
   terraform:
     name: Terraform plan / apply
+    needs: check-azure-oidc
+    if: needs.check-azure-oidc.outputs.configured == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,11 +85,11 @@ jobs:
             -var="location=${{ vars.AZURE_LOCATION || 'eastus' }}"
 
       - name: Terraform apply
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         run: terraform apply -input=false -auto-approve tfplan
 
       - name: Export outputs
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         id: out
         run: |
           echo "resource_group=$(terraform output -raw resource_group_name)" >> "$GITHUB_OUTPUT"
@@ -77,8 +100,10 @@ jobs:
 
   deploy:
     name: Build image & update Container App
-    needs: terraform
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check-azure-oidc, terraform]
+    if: |
+      needs.check-azure-oidc.outputs.configured == 'true' &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +125,6 @@ jobs:
         run: |
           TAG="${GITHUB_SHA::12}"
           IMAGE="${ACR_SERVER}/caseforge/decision-desk:${TAG}"
-          # Free trial often blocks ACR Tasks — build with Docker on the runner
           az acr login --name "${ACR_NAME}"
           docker build --platform linux/amd64 -t "${IMAGE}" -t "${ACR_SERVER}/caseforge/decision-desk:latest" .
           docker push "${IMAGE}"
