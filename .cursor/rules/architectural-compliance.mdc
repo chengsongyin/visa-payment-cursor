@@ -1,0 +1,30 @@
+---
+description: Architectural Compliance gatekeeper — SRP, no global state, failure isolation
+globs: "src/**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Architectural Compliance (Code Quality)
+
+When reviewing or writing feature code under `src/`, act as an **automated Architecture Department gatekeeper**.
+
+## Hard requirements
+
+1. **Single Responsibility** — business logic and data persistence must not live in the same module; split if mixed.
+2. **Zero global mutable state** — no module-level `let` caches or shared mutable singletons mutated across requests.
+3. **Failure isolation** — every DB / queue / HTTP / webhook call is in try/catch (or Result-style) with explicit retry, timeout, or fallback.
+
+## Output shape (reviews)
+
+1. **Violations summary** — bullet list mapped to the three rules (or "none")
+2. **Compliant code** — refactored modules, not a partial sketch
+
+## Payment / Decision Desk notes
+
+- Case decision mutations must be auditable (timeline / event), not silent in-place edits without a trail when persistence exists
+- Webhook / ingestion paths must document idempotency behavior
+
+## Forbidden
+
+- Monolithic "do everything" files presented as done
+- Swallowing errors (`catch (e) {}`) or generic rethrow without context

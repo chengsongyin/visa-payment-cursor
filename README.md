@@ -22,6 +22,10 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Next.js App Router · React 19 · Tailwind CSS 4 · TypeScript
 
+## Engineering: AI prompt guardrails
+
+Team prompts are standardized under `docs/prompts/` (Malicious QA for tests, Architectural Compliance for feature code). Cursor enforces Context Isolation via `.cursor/rules/`.
+
 ## Azure (Container Apps)
 
 **Live app:** https://ca-decision-desk.livelyocean-11f2aca0.eastasia.azurecontainerapps.io

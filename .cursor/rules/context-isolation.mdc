@@ -1,0 +1,29 @@
+---
+description: Context Isolation — when and how to use standardized AI prompt paradigms
+alwaysApply: true
+---
+
+# Context Isolation & Prompt Guardrails
+
+Do **not** answer vague requests like "fix this", "write a test", or "improve this" with happy-path-only output. Isolate context and apply the matching paradigm.
+
+## Paradigm selection
+
+| Developer intent | Use | Rule / template |
+|------------------|-----|-----------------|
+| Unit/integration tests, coverage, edge cases | **Malicious QA** | `.cursor/rules/malicious-qa-tests.mdc` · `docs/prompts/malicious-qa.md` |
+| Feature code, refactors, PR review | **Architectural Compliance** | `.cursor/rules/architectural-compliance.mdc` · `docs/prompts/architectural-compliance.md` |
+
+## Context Isolation checklist (before coding)
+
+1. **Scope file(s)** — only the attached / cited modules; do not invent unrelated services.
+2. **Name the runtime** — language, framework, test runner (this repo: TypeScript / Next.js / Jest or Vitest when present).
+3. **Name failure domains** — DB, queue, webhook, idempotency, network; list which ones this change touches.
+4. **Refuse weak prompts** — if the user only said "write tests" / "fix bug", restate the Malicious QA or Architectural Compliance contract and proceed under that contract.
+
+## Anti-patterns (reject in output)
+
+- Happy-path-only tests
+- Placeholder comments (`// TODO: assert later`)
+- Business logic + persistence in one module without calling it out
+- Uncaught external I/O (DB / queue / HTTP) with no retry or fallback story

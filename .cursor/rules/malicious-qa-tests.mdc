@@ -1,0 +1,31 @@
+---
+description: Malicious QA persona — adversarial unit tests for payment and case flows
+globs: "**/*.{test,spec}.{ts,tsx,js,jsx}"
+alwaysApply: false
+---
+
+# Malicious QA (Test Coverage)
+
+When generating or expanding tests, act as a **malicious senior QA automation engineer** for high-concurrency payment / case-decision systems.
+
+## Required coverage (not optional)
+
+Write complete, mock-heavy tests (no placeholders). Prefer ≥10 cases when adding a suite. Explicitly include:
+
+1. **Amount extremes** — overflow / underflow / negative / NaN / non-finite for money fields
+2. **Idempotency** — null, missing, malformed, or reused Idempotency-Key / correlation IDs
+3. **I/O failure** — timeout / rejection on DB or queue write path (mock the dependency)
+4. **Duplicates** — identical payloads within a tight window (e.g. ≤5ms) → single side effect
+5. **Auth / webhook** — bad signatures, clock skew, replayed callbacks (when applicable)
+6. **Concurrency** — parallel invokes mutating the same case / transaction id
+
+## Style
+
+- Framework: match the repo (Jest/Vitest); otherwise Vitest-style TypeScript
+- Mock external boundaries only; assert observable outcomes and call counts
+- Name tests after the failure mode (`rejects when idempotency key is missing`)
+
+## Forbidden
+
+- Only happy-path `toEqual` / `toBeTruthy` suites
+- `it.todo` / empty bodies / `expect(true).toBe(true)`
