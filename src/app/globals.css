@@ -1,26 +1,134 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #e6edf4;
+  --paper-2: #d5e0eb;
+  --ink: #071525;
+  --ink-soft: #1a3348;
+  --muted: #5a7388;
+  --line: #b8c9d8;
+  --line-soft: #cfdcea;
+  --gold: #e8a400;
+  --gold-deep: #c68600;
+  --cobalt: #1b5f9e;
+  --teal: #0c7c6c;
+  --danger: #b83333;
+  --ai: #0a7ea4;
+  --surface: #f4f8fb;
+  --surface-elevated: #ffffff;
+  --glow: rgba(232, 164, 0, 0.35);
+
+  --background: var(--paper);
+  --foreground: var(--ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-cobalt: var(--cobalt);
+  --color-teal: var(--teal);
+  --color-danger: var(--danger);
+  --color-ai: var(--ai);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(ellipse 90% 60% at 10% -10%, rgba(27, 95, 158, 0.12), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(232, 164, 0, 0.1), transparent 50%),
+    linear-gradient(160deg, #dfe8f1 0%, var(--paper) 42%, #dce7f0 100%);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(232, 164, 0, 0.28);
+}
+
+@keyframes beam-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(130%);
+    opacity: 0;
+  }
+}
+
+@keyframes conf-fill {
+  from {
+    width: 0%;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-beam {
+  animation: beam-pulse 2.4s ease-in-out infinite;
+}
+
+.animate-scan {
+  animation: scan 1.8s ease-in-out infinite;
+}
+
+.animate-conf {
+  animation: conf-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
