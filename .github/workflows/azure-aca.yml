@@ -1,0 +1,131 @@
+name: Azure ACA (Terraform + Deploy)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_WORKING_DIR: infra
+  ARM_USE_OIDC: true
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+jobs:
+  terraform:
+    name: Terraform plan / apply
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+    outputs:
+      resource_group: ${{ steps.out.outputs.resource_group }}
+      acr_name: ${{ steps.out.outputs.acr_name }}
+      acr_login_server: ${{ steps.out.outputs.acr_login_server }}
+      container_app_name: ${{ steps.out.outputs.container_app_name }}
+      app_url: ${{ steps.out.outputs.app_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.0"
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        run: |
+          terraform plan -input=false -out=tfplan \
+            -var="subscription_id=${{ secrets.AZURE_SUBSCRIPTION_ID }}" \
+            -var="location=${{ vars.AZURE_LOCATION || 'eastus' }}"
+
+      - name: Terraform apply
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Export outputs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: out
+        run: |
+          echo "resource_group=$(terraform output -raw resource_group_name)" >> "$GITHUB_OUTPUT"
+          echo "acr_name=$(terraform output -raw acr_name)" >> "$GITHUB_OUTPUT"
+          echo "acr_login_server=$(terraform output -raw acr_login_server)" >> "$GITHUB_OUTPUT"
+          echo "container_app_name=$(terraform output -raw container_app_name)" >> "$GITHUB_OUTPUT"
+          echo "app_url=$(terraform output -raw app_url)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Build image & update Container App
+    needs: terraform
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: ACR build + Container App update
+        env:
+          RG: ${{ needs.terraform.outputs.resource_group }}
+          ACR_NAME: ${{ needs.terraform.outputs.acr_name }}
+          ACR_SERVER: ${{ needs.terraform.outputs.acr_login_server }}
+          APP_NAME: ${{ needs.terraform.outputs.container_app_name }}
+          APP_URL: ${{ needs.terraform.outputs.app_url }}
+        run: |
+          TAG="${GITHUB_SHA::12}"
+          IMAGE="${ACR_SERVER}/caseforge/decision-desk:${TAG}"
+          # Free trial often blocks ACR Tasks — build with Docker on the runner
+          az acr login --name "${ACR_NAME}"
+          docker build --platform linux/amd64 -t "${IMAGE}" -t "${ACR_SERVER}/caseforge/decision-desk:latest" .
+          docker push "${IMAGE}"
+          docker push "${ACR_SERVER}/caseforge/decision-desk:latest"
+          az containerapp registry set \
+            --name "${APP_NAME}" \
+            --resource-group "${RG}" \
+            --server "${ACR_SERVER}" \
+            --identity system
+          for i in 1 2 3 4 5; do
+            if az containerapp update \
+              --name "${APP_NAME}" \
+              --resource-group "${RG}" \
+              --image "${IMAGE}" \
+              --set-env-vars "PORT=3000" "NODE_ENV=production"; then
+              break
+            fi
+            echo "Retry ${i}/5 in 30s..."
+            sleep 30
+          done
+          az containerapp ingress update \
+            --name "${APP_NAME}" \
+            --resource-group "${RG}" \
+            --target-port 3000 \
+            --type external || true
+          echo "## Decision Desk" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL: ${APP_URL}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Health: ${APP_URL}/api/health" >> "$GITHUB_STEP_SUMMARY"

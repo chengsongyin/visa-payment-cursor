@@ -39,3 +39,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# terraform
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/terraform.tfstate
+infra/terraform.tfstate.backup
+infra/*.tfplan
+infra/tfplan
+infra/crash.log
+infra/override.tf
+infra/terraform.tfvars
+!infra/terraform.tfvars.example
+# Keep infra/.terraform.lock.hcl in git
+

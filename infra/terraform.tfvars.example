@@ -1,0 +1,6 @@
+subscription_id             = "36dc9c03-7731-4ed3-b14b-eba3a002a0d8"
+location                    = "eastus"
+project_name                = "caseforge"
+environment                 = "dev"
+existing_cae_name           = "delivery-ai-env"
+existing_cae_resource_group = "delivery-ai-rg"
